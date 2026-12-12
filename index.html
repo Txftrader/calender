@@ -81,6 +81,7 @@ h1 { margin: 0; font-size: 1.7rem; font-weight: 700; text-wrap: balance; }
 .seg .btn:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
 
 .notice { background: var(--monthly-bg); color: var(--monthly); border-radius: 6px; padding: 8px 12px; font-size: 0.85rem; }
+.notice a { color: inherit; font-weight: 700; }
 .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.85rem; color: var(--muted); align-items: center; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw-red { color: var(--red); font-weight: 700; }
@@ -319,6 +320,19 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
       ["09-25", "中秋節", "h"], ["09-28", "教師節", "h"], ["10-09", "國慶日補假", "m"],
       ["10-10", "國慶日", "h"], ["10-25", "光復節", "h"], ["10-26", "光復節補假", "m"],
       ["12-25", "行憲紀念日", "h"]
+    ],
+    // 2027（民國116年）依行政院人事行政總處116年辦公日曆表（2026/5/21公布）
+    2027: [
+      ["01-01", "開國紀念日", "h"], ["02-04", "小年夜", "h"], ["02-05", "除夕", "h"],
+      ["02-06", "春節", "h"], ["02-07", "春節", "h"], ["02-08", "春節", "h"],
+      ["02-09", "春節補假", "m"], ["02-10", "春節補假", "m"],
+      ["02-28", "和平紀念日", "h"], ["03-01", "和平紀念日補假", "m"],
+      ["04-04", "兒童節", "h"], ["04-05", "清明節", "h"], ["04-06", "兒童節補假", "m"],
+      ["04-30", "勞動節補假", "m"], ["05-01", "勞動節", "h"],
+      ["06-09", "端午節", "h"], ["09-15", "中秋節", "h"], ["09-28", "教師節", "h"],
+      ["10-10", "國慶日", "h"], ["10-11", "國慶日補假", "m"], ["10-25", "光復節", "h"],
+      ["12-24", "行憲紀念日補假", "m"], ["12-25", "行憲紀念日", "h"],
+      ["12-31", "元旦補假", "m"]
     ]
   };
   var FIXED = [[1, 1, "開國紀念日"], [2, 28, "和平紀念日"], [4, 4, "兒童節"], [4, 5, "清明節"],
@@ -469,7 +483,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     if (DATA[y]) notice.hidden = true;
     else {
       notice.hidden = false;
-      notice.textContent = y + " 年的官方辦公日曆尚未收錄。目前只依固定日期推算（元旦、和平紀念日、兒童節、清明節、勞動節、教師節、國慶日、光復節）及其補假；春節、端午、中秋等農曆節日需待官方公布後補上。";
+      notice.textContent = y + " 年的官方辦公日曆尚未收錄。目前只依固定日期推算（元旦、和平紀念日、兒童節、清明節、勞動節、教師節、國慶日、光復節）及其補假；春節、端午、中秋等農曆節日需待官方公布後補上。官方公布後請對照 ";
+      var lk = document.createElement("a");
+      lk.href = "https://www.dgpa.gov.tw/informationlist?uid=30";
+      lk.target = "_blank";
+      lk.rel = "noopener";
+      lk.textContent = "人事行政總處辦公日曆表";
+      notice.appendChild(lk);
     }
 
     var list = ks, title = "近期結算日";
