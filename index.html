@@ -335,6 +335,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
       ["12-31", "元旦補假", "m"]
     ]
   };
+  var WORK = {}; // 補行上班日（週末但上班），由 holidays.json 同步
+  var SYNCED = null; // holidays.json 同步日期
   var FIXED = [[1, 1, "開國紀念日"], [2, 28, "和平紀念日"], [4, 4, "兒童節"], [4, 5, "清明節"],
     [5, 1, "勞動節"], [9, 28, "教師節"], [10, 10, "國慶日"], [10, 25, "光復節"], [12, 25, "行憲紀念日"]];
 
@@ -359,7 +361,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   function build(y) {
     if (cache[y]) return cache[y];
     var hol = holidaysFor(y);
-    var isOff = function (d) { var w = d.getDay(); return w === 0 || w === 6 || !!hol[keyOf(d)]; };
+    var work = {};
+    (WORK[y] || []).forEach(function (md) { work[y + "-" + md] = true; });
+    var isOff = function (d) {
+      if (work[keyOf(d)]) return false;
+      var w = d.getDay(); return w === 0 || w === 6 || !!hol[keyOf(d)];
+    };
     var settle = {};
     var put = function (d, type, from) {
       var k = keyOf(d), cur = settle[k];
@@ -477,13 +484,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     var ks = Object.keys(settle).sort();
     var wk = ks.filter(function (k) { return settle[k].type === "w"; }).length;
     document.getElementById("sub").textContent =
-      "民國 " + (y - 1911) + " 年　國定假日 " + hc + " 天、補假 " + mc + " 天　週結算 " + wk + " 次、月結算 " + (ks.length - wk) + " 次";
+      "民國 " + (y - 1911) + " 年　國定假日 " + hc + " 天、補假 " + mc + " 天　週結算 " + wk + " 次、月結算 " + (ks.length - wk) + " 次" +
+      (DATA[y] && SYNCED ? "　例假日資料：人事行政總處辦公日曆表（" + SYNCED + " 同步）" : "");
 
     var notice = document.getElementById("notice");
     if (DATA[y]) notice.hidden = true;
     else {
       notice.hidden = false;
-      notice.textContent = y + " 年的官方辦公日曆尚未收錄。目前只依固定日期推算（元旦、和平紀念日、兒童節、清明節、勞動節、教師節、國慶日、光復節）及其補假；春節、端午、中秋等農曆節日需待官方公布後補上。官方公布後請對照 ";
+      notice.textContent = y + " 年的人事行政總處辦公日曆尚未公布（每月自動同步，公布後即會更新）。目前只依固定日期推算（元旦、和平紀念日、兒童節、清明節、勞動節、教師節、國慶日、光復節）及其補假；春節、端午、中秋等農曆節日待官方公布。官方來源：";
       var lk = document.createElement("a");
       lk.href = "https://www.dgpa.gov.tw/informationlist?uid=30";
       lk.target = "_blank";
@@ -609,6 +617,28 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     }
   } catch (e) {}
   renderAlerts(); renderTop(); renderCal();
+  // 例假日自動同步：holidays.json 由 GitHub Actions 每月自人事行政總處
+  // 辦公日曆表（data.gov.tw 資料集 14718）更新；抓不到就用內建資料。
+  if (window.fetch) {
+    fetch("holidays.json", { cache: "no-cache" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (d) {
+      var changed = false;
+      Object.keys(d.years || {}).forEach(function (y) {
+        if (d.years[y].holidays && d.years[y].holidays.length) {
+          DATA[y] = d.years[y].holidays;
+          WORK[y] = d.years[y].workdays || [];
+          changed = true;
+        }
+      });
+      if (changed) {
+        SYNCED = d.updated || "";
+        cache = {};
+        renderAlerts(); renderTop(); renderCal();
+      }
+    }).catch(function () {});
+  }
   // 跨日後自動更新提醒
   setInterval(function () { if (keyOf(new Date()) !== shownTodayKey) { renderAlerts(); renderTop(); renderCal(); } }, 60000);
 })();
