@@ -357,15 +357,26 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     return map;
   }
 
-  var cache = {};
+  var cache = {}, holCache = {};
+  function holMap(y) { return holCache[y] || (holCache[y] = holidaysFor(y)); }
   function build(y) {
     if (cache[y]) return cache[y];
-    var hol = holidaysFor(y);
-    var work = {};
-    (WORK[y] || []).forEach(function (md) { work[y + "-" + md] = true; });
+    // 顯示用假日只算本年度（推算補假可能落在前一年 12/31）
+    var hol = {};
+    Object.keys(holMap(y)).forEach(function (k) {
+      if (+k.split("-")[0] === y) hol[k] = holMap(y)[k];
+    });
+    var isWork = function (d) {
+      return (WORK[d.getFullYear()] || []).indexOf(pad(d.getMonth() + 1) + "-" + pad(d.getDate())) >= 0;
+    };
+    var isHol = function (d) {
+      // 跨年順延時要看得到相鄰年度的假日（如次年元旦補假落在今年 12/31）
+      var k = keyOf(d), yy = d.getFullYear();
+      return !!(holMap(yy - 1)[k] || holMap(yy)[k] || holMap(yy + 1)[k]);
+    };
     var isOff = function (d) {
-      if (work[keyOf(d)]) return false;
-      var w = d.getDay(); return w === 0 || w === 6 || !!hol[keyOf(d)];
+      if (isWork(d)) return false;
+      var w = d.getDay(); return w === 0 || w === 6 || isHol(d);
     };
     var settle = {};
     var put = function (d, type, from) {
@@ -379,14 +390,18 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
       if (isOff(d)) {
         from = keyOf(d);
         do { d.setDate(d.getDate() + 1); } while (isOff(d));
-        if (d.getFullYear() !== y) return;
       }
+      // 只收落在今年的結算：前一年 12 月順延進來的要收，
+      // 今年 12 月順延到明年的由明年的 build 收，避免遺漏或重複。
+      if (d.getFullYear() !== y) return;
       put(d, type, from);
     };
-    for (var m = 0; m < 12; m++) {
-      var dim = new Date(y, m + 1, 0).getDate(), seenWed = 0;
+    // 從前一年 12 月開始產生，納入跨年順延進來的結算
+    for (var mi = -1; mi < 12; mi++) {
+      var yy = mi < 0 ? y - 1 : y, m = mi < 0 ? 11 : mi;
+      var dim = new Date(yy, m + 1, 0).getDate(), seenWed = 0;
       for (var day = 1; day <= dim; day++) {
-        var dt = new Date(y, m, day), w = dt.getDay();
+        var dt = new Date(yy, m, day), w = dt.getDay();
         if (w === 3) { seenWed++; place(dt, seenWed === 3 ? "m" : "w"); }
         else if (w === 5) place(dt, "w");
       }
@@ -634,7 +649,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
       });
       if (changed) {
         SYNCED = d.updated || "";
-        cache = {};
+        cache = {}; holCache = {};
         renderAlerts(); renderTop(); renderCal();
       }
     }).catch(function () {});
