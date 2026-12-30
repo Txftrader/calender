@@ -51,20 +51,28 @@ def parse_csv(raw):
 
 def main():
     meta = json.loads(fetch(META_URL))
-    years = {}
+    years, best_rank = {}, {}
     for res in meta["result"]["distribution"]:
-        if res.get("resourceFormat") != "CSV" or "Google" in res.get("resourceDescription", ""):
+        desc = res.get("resourceDescription", "")
+        if res.get("resourceFormat") != "CSV" or "Google" in desc:
             continue
-        m = re.match(r"(\d+)年", res.get("resourceDescription", ""))
+        m = re.match(r"(\d+)年", desc)
         if not m:
             continue
         year = int(m.group(1)) + 1911
         if year < date.today().year - 1:
             continue
         holidays, workdays = parse_csv(fetch(res["resourceDownloadUrl"]))
-        if holidays:
+        if not holidays:
+            continue
+        # A year can have both the original CSV and an updated one
+        # (e.g. "114年...(1141020更新)"); prefer the updated file
+        # regardless of the order data.gov.tw lists them in.
+        rank = (1 if ("更新" in desc or "修正" in desc) else 0, len(holidays))
+        if rank >= best_rank.get(year, (-1, -1)):
+            best_rank[year] = rank
             years[str(year)] = {"holidays": holidays, "workdays": workdays}
-            print(year, len(holidays), "holidays,", len(workdays), "workdays")
+            print(year, len(holidays), "holidays,", len(workdays), "workdays", desc)
     if not years:
         sys.exit("no holiday data parsed; keeping existing holidays.json")
     out = {"source": "行政院人事行政總處辦公日曆表 (data.gov.tw dataset 14718)",
